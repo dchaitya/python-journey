@@ -1,3 +1,10 @@
-from helpers import clean_name
+from storage import load_users,save_users
 
-print(clean_name("  chaitya dhandhara "))
+team = [
+    {"name": "Chaitya", "skills": ["python", "ml"]},
+    {"name": "Atul", "skills": ["sql"]},
+]
+
+save_users(team, "users.json")
+print(load_users("users.json"))
+print(load_users("missing.json"))
