@@ -75,7 +75,7 @@ def delete_user(user_id: int) -> None:
     users.remove(user)
 
 
-@router.post("/users", response_model=UserOut, status_code=201)
+@router.post("", response_model=UserOut, status_code=201)
 def create_user(payload: UserCreate) -> UserOut:
     new_id = max((u["id"] for u in users), default=0) + 1
     user = {"id": new_id, **payload.model_dump()}

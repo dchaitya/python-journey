@@ -25,7 +25,7 @@ class ExpenseUpdate(BaseModel):
 expenses = []
 
 
-@router.post("/expenses", response_model=ExpenseOut, status_code=201)
+@router.post("", response_model=ExpenseOut, status_code=201)
 def create_expense(payload: ExpenseCreate) -> ExpenseOut:
     new_id = max((e["id"] for e in expenses), default=0) + 1
     expense = {"id": new_id, **payload.model_dump()}
@@ -40,26 +40,26 @@ def find_expense(expense_id: int) -> dict:
     raise HTTPException(status_code=404, detail="Expense not found")
 
 
-@router.put("/expenses/{expense_id}")
+@router.put("/{expense_id}")
 def replace_expense(expense_id: int, payload: ExpenseCreate) -> dict:
     e = find_expense(expense_id)
     e.update(payload.model_dump())
     return e
 
 
-@router.patch("/expenses/{expense_id}")
+@router.patch("/{expense_id}")
 def update_expense(expense_id: int, payload: ExpenseUpdate) -> dict:
     e = find_expense(expense_id)
     e.update(payload.model_dump(exclude_unset=True))
     return e
 
 
-@router.delete("/expenses/{expense_id}", status_code=204)
+@router.delete("/{expense_id}", status_code=204)
 def delete_expense(expense_id: int) -> None:
     expense = find_expense(expense_id)
     expenses.remove(expense)
 
 
-@router.get("/expenses/{expense_id}")
+@router.get("/{expense_id}")
 def get_expense(expense_id: int) -> dict:
     return find_expense(expense_id)
