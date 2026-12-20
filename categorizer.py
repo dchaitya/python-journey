@@ -26,7 +26,7 @@ def categorize(title: str) -> str:
             system_instruction=SYSTEM,
             temperature=0.0,
         ),
-        contents=f'Expense:{title}',
+        contents=f'Expense: """{title}"""',
     )
     usage = response.usage_metadata
     print(f"[tokens: in={usage.prompt_token_count} out={usage.candidates_token_count}]")
