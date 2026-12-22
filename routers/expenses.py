@@ -52,7 +52,7 @@ def create_expense(payload: ExpenseCreate, db: Session = Depends(get_db)) -> Exp
 
 
 @router.get("", response_model=list[ExpenseOut])
-def list_expenses(category: str,db: Session = Depends(get_db)) -> list[ExpenseDB]:
+def list_expenses(category: str | None = None,db: Session = Depends(get_db)) -> list[ExpenseDB]:
     query = select(ExpenseDB)
     if category is not None:
         query = query.where(ExpenseDB.category == category)
