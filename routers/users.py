@@ -1,88 +1,99 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from database import get_db
+from models import UserDB, ExpenseDB
+from routers.expenses import ExpenseOut
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 
-users = [
-    {"id": 1, "name": "Chaitya", "active": True},
-    {"id": 2, "name": "Meenakshi", "active": True},
-    {"id": 3, "name": "Atul", "active": False},
-]
-
-
-@router.get("/{user_id}")
-def get_user(user_id: int) -> dict:
-    return find_user(user_id)
-
-
-@router.get("")
-def list_users(active: bool | None = None, limit: int = 10, search: str | None = None) -> list[dict]:
-    result = users
-    if search is not None:
-        result = [u for u in result if search.lower() in u["name"].lower()]
-    if active is not None:
-        result = [u for u in result if u["active"] == active]
-    
-    return result[:limit]
-
-
 class UserCreate(BaseModel):
-    name: str = Field(min_length=1, max_length=50)
-    email: str
-    age: int = Field(ge=0, le=120)
-    skills: list[str] = []
+    name: str
+    email: str 
 
 
 class UserOut(BaseModel):
     id: int
     name: str
     email: str
-    skill_count: int
+
+    model_config = {"from_attributes": True}
 
 
 class UserUpdate(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=50)
+    name: str | None = None
     email: str | None = None
-    age: int | None = Field(default=None, ge=0, le=120)
-    skills: list[str] | None = None
 
 
-def find_user(user_id: int) -> dict:
-    for user in users:
-        if user["id"] == user_id:
-            return user
-    raise HTTPException(status_code=404, detail="User not found")
-
-
-@router.put("/{user_id}")
-def replace_user(user_id: int, payload: UserCreate) -> dict:
-    user = find_user(user_id)
-    user.update(payload.model_dump())
+def find_user(db: Session, user_id: int) -> UserDB:
+    user = db.get(UserDB, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
     return user
 
 
-@router.patch("/{user_id}")
-def update_user(user_id: int, payload: UserUpdate) -> dict:
-    user = find_user(user_id)
-    user.update(payload.model_dump(exclude_unset=True))
+@router.get("/{user_id}",response_model = UserOut)
+def get_user(user_id: int, db: Session = Depends(get_db)) -> UserDB:
+    return find_user(db, user_id)
+
+
+@router.get("", response_model = list[UserOut])
+def list_users(db: Session = Depends(get_db)) -> list[UserDB]:
+    return list(db.scalars(select(UserDB)).all())
+
+
+@router.put("/{user_id}", response_model = UserOut)
+def replace_user(user_id: int, payload: UserCreate,db: Session = Depends(get_db)) -> UserDB:
+    user = find_user(db, user_id)
+    for field, value in payload.model_dump().items():
+        setattr(user, field, value)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Email already registered")
+    db.refresh(user)
+    return user
+
+
+@router.patch("/{user_id}",response_model = UserOut)
+def update_user(user_id: int, payload: UserUpdate, db: Session = Depends(get_db)) -> UserDB:
+    user = find_user(db, user_id)
+    for field, value in payload.model_dump(exclude_unset=True).items():
+        setattr(user,field,value)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Email already registered")
+    db.refresh(user)
     return user
 
 
 @router.delete("/{user_id}", status_code=204)
-def delete_user(user_id: int) -> None:
-    user = find_user(user_id)
-    users.remove(user)
+def delete_user(user_id: int, db: Session = Depends(get_db)) -> None:
+    user = find_user(db, user_id)
+    db.delete(user)
+    db.commit()
 
 
-@router.post("", response_model=UserOut, status_code=201)
-def create_user(payload: UserCreate) -> UserOut:
-    new_id = max((u["id"] for u in users), default=0) + 1
-    user = {"id": new_id, **payload.model_dump()}
-    users.append(user)
-    return UserOut(
-        id=user["id"],
-        name=user["name"],
-        email=user["email"],
-        skill_count=len(user["skills"]),
-    )
+@router.post("", response_model = UserOut, status_code=201)
+def create_user(payload: UserCreate, db: Session = Depends(get_db)) -> UserDB:
+   user = UserDB(**payload.model_dump())
+   db.add(user)
+   try:
+       db.commit()
+   except IntegrityError:
+       db.rollback()
+       raise HTTPException(status_code=409, detail="Email already registered")
+   db.refresh(user)
+   return user
+
+
+@router.get("/{user_id}/expenses", response_model=list[ExpenseOut])
+def get_expenses(user_id: int, db: Session = Depends(get_db)) -> list[ExpenseDB]:
+    user = find_user(db, user_id)
+    return user.expenses
