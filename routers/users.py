@@ -6,13 +6,14 @@ from sqlalchemy.exc import IntegrityError
 from database import get_db
 from models import UserDB, ExpenseDB
 from routers.expenses import ExpenseOut
-
+from security import hash_password
 router = APIRouter(prefix="/users", tags=["users"])
 
 
 class UserCreate(BaseModel):
     name: str
     email: str 
+    password: str = Field(min_length=8, max_length=128)
 
 
 class UserOut(BaseModel):
@@ -82,7 +83,9 @@ def delete_user(user_id: int, db: Session = Depends(get_db)) -> None:
 
 @router.post("", response_model = UserOut, status_code=201)
 def create_user(payload: UserCreate, db: Session = Depends(get_db)) -> UserDB:
-   user = UserDB(**payload.model_dump())
+   user = UserDB(**payload.model_dump(exclude={"password"}),
+                 hashed_password=hash_password(payload.password),
+                 )
    db.add(user)
    try:
        db.commit()

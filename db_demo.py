@@ -1,15 +1,7 @@
-from sqlalchemy import select
+from security import verify_password
 
-from database import Base, SessionLocal, engine
-from models import ExpenseDB
+h= "$argon2id$v=19$m=65536,t=3,p=4$6roKPQcwFb/Y7adCebId2w$GOv1p8hJfIjraOR7mVW6kDj2GhoOnlwE0u7YFG/iOhY"
 
-Base.metadata.create_all(bind=engine)
-
-db = SessionLocal()
-db.add(ExpenseDB(title="biskt", amount=50.0, category="food"))
-db.commit()
-
-expenses = db.scalars(select(ExpenseDB)).all()
-for expense in expenses:
-    print(expense.id, expense.title, expense.amount, expense.category)
-db.close()
+print(verify_password("stringc1", h) )  # expect True
+print(verify_password("wrong-password", h) )      # expect False
+print(verify_password("anything", None))    

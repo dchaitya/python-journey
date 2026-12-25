@@ -10,7 +10,7 @@ class UserDB(Base):
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
     name: Mapped[str] = mapped_column()
     email: Mapped[str] = mapped_column(unique=True, index=True)
-
+    hashed_password: Mapped[str | None] = mapped_column(default=None)
     expenses: Mapped[list["ExpenseDB"]] = relationship(
         back_populates="owner", cascade="all, delete-orphan"
     )
